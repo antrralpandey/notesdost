@@ -1,0 +1,3 @@
+# Local demo mode needs NO dependencies (Python standard library only).
+# AWS mode (bedrock_rag.py) needs:
+boto3

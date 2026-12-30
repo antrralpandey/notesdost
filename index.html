@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotesDost by Antrral — RAG AI Assistant</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:#0f172a; color:#e2e8f0;
+         display:flex; justify-content:center; padding:24px 12px; }
+  .card { width:100%; max-width:720px; background:#1e293b; border-radius:16px;
+          padding:24px; box-shadow:0 10px 40px rgba(0,0,0,.4); }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:#94a3b8; font-size:14px; margin-bottom:18px; }
+  .badge { display:inline-block; background:#f59e0b; color:#111827; font-size:12px;
+           font-weight:700; padding:2px 8px; border-radius:999px; }
+  #chat { display:flex; flex-direction:column; gap:12px; min-height:220px; margin-bottom:16px; }
+  .msg { padding:12px 14px; border-radius:12px; white-space:pre-wrap; line-height:1.5; font-size:15px; }
+  .user { background:#2563eb; align-self:flex-end; max-width:85%; }
+  .bot  { background:#334155; align-self:flex-start; max-width:92%; }
+  .cite { color:#fbbf24; font-size:12px; margin-top:8px; }
+  .row { display:flex; gap:8px; }
+  input { flex:1; padding:12px; border-radius:10px; border:1px solid #475569;
+          background:#0f172a; color:#e2e8f0; font-size:15px; }
+  button { padding:12px 18px; border:0; border-radius:10px; background:#f59e0b;
+           color:#111827; font-weight:700; cursor:pointer; }
+  .examples button { background:#334155; color:#e2e8f0; font-weight:400;
+                     font-size:13px; padding:7px 10px; margin:0 6px 8px 0; }
+</style>
+</head>
+<body>
+<div class="card">
+  <span class="badge">NotesDost · by Antrral Pandey · AWS Student AI Bootcamp</span>
+  <h1>NotesDost 📚</h1>
+  <div class="sub">Mera RAG assistant — sirf mere notes se jawab, source citation ke saath. Guess kabhi nahi.
+    Local demo mode (no AWS bill). AWS mode: Amazon Bedrock Knowledge Bases.</div>
+
+  <div class="examples">
+    <button onclick="ask(this.textContent)">What is regression testing?</button>
+    <button onclick="ask(this.textContent)">Severity aur priority me kya difference hai?</button>
+    <button onclick="ask(this.textContent)">How does Bedrock Knowledge Bases work?</button>
+    <button onclick="ask(this.textContent)">What is feature freeze?</button>
+  </div>
+
+  <div id="chat"></div>
+  <div class="row">
+    <input id="q" placeholder="Apne notes se kuch pucho…" onkeydown="if(event.key==='Enter')ask()">
+    <button onclick="ask()">Ask</button>
+  </div>
+</div>
+<script>
+const chat = document.getElementById('chat');
+function add(text, cls, cite) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  d.textContent = text;
+  if (cite) {
+    const c = document.createElement('div');
+    c.className = 'cite';
+    c.textContent = 'Sources: ' + cite;
+    d.appendChild(c);
+  }
+  chat.appendChild(d);
+  d.scrollIntoView({behavior:'smooth'});
+}
+async function ask(preset) {
+  const input = document.getElementById('q');
+  const question = (preset || input.value).trim();
+  if (!question) return;
+  input.value = '';
+  add(question, 'user');
+  const res = await fetch('/api/ask', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({question})
+  });
+  const data = await res.json();
+  const cite = data.citations.map(c => c.source).join(', ');
+  add(data.answer, 'bot', cite);
+}
+add('Hello! Main tumhare notes se answer dunga, source ke saath. Upar ke example questions try karo.', 'bot');
+</script>
+</body>
+</html>
