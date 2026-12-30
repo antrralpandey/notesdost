@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotesDost by Antrral — RAG AI Assistant</title>
+<meta name="description" content="NotesDost — a RAG AI assistant by Antrral Pandey that answers only from his study notes, with source citations. Live demo runs fully in your browser.">
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:#0f172a; color:#e2e8f0;
+         display:flex; justify-content:center; padding:24px 12px; }
+  .card { width:100%; max-width:720px; background:#1e293b; border-radius:16px;
+          padding:24px; box-shadow:0 10px 40px rgba(0,0,0,.4); }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:#94a3b8; font-size:14px; margin-bottom:14px; line-height:1.5; }
+  .badge { display:inline-block; background:#f59e0b; color:#111827; font-size:12px;
+           font-weight:700; padding:2px 8px; border-radius:999px; }
+  .note { background:#0f172a; border:1px solid #334155; border-radius:10px;
+          padding:10px 12px; font-size:13px; color:#cbd5e1; margin-bottom:16px; line-height:1.5; }
+  #chat { display:flex; flex-direction:column; gap:12px; min-height:220px; margin-bottom:16px; }
+  .msg { padding:12px 14px; border-radius:12px; white-space:pre-wrap; line-height:1.5; font-size:15px; word-wrap:break-word; }
+  .user { background:#2563eb; align-self:flex-end; max-width:85%; }
+  .bot  { background:#334155; align-self:flex-start; max-width:92%; }
+  .plan { background:#422006; border:1px solid #f59e0b; align-self:flex-start; max-width:92%; font-size:14px; }
+  .cite { color:#fbbf24; font-size:12px; margin-top:8px; }
+  .row { display:flex; gap:8px; }
+  input { flex:1; padding:12px; border-radius:10px; border:1px solid #475569;
+          background:#0f172a; color:#e2e8f0; font-size:15px; min-width:0; }
+  button { padding:12px 18px; border:0; border-radius:10px; background:#f59e0b;
+           color:#111827; font-weight:700; cursor:pointer; }
+  .examples button { background:#334155; color:#e2e8f0; font-weight:400;
+                     font-size:13px; padding:7px 10px; margin:0 6px 8px 0; }
+  footer { margin-top:18px; padding-top:14px; border-top:1px solid #334155;
+           font-size:13px; color:#94a3b8; line-height:1.7; }
+  footer a { color:#fbbf24; text-decoration:none; }
+  footer a:hover { text-decoration:underline; }
+</style>
+</head>
+<body>
+<div class="card">
+  <span class="badge">NotesDost · by Antrral Pandey · AWS Student AI Bootcamp</span>
+  <h1>NotesDost 📚</h1>
+  <div class="sub">Mera RAG assistant — sirf mere notes se jawab, source citation ke saath. Guess kabhi nahi.</div>
+  <div class="note">⚡ <b>Live demo:</b> ye version poori tarah tumhare browser me chalta hai
+    (documents → chunks → TF-IDF retrieval → answer with citations), koi server ya AWS bill nahi.
+    Asli AWS mode — Amazon Bedrock Knowledge Bases wala code — GitHub repo me hai.</div>
+
+  <div class="examples">
+    <button onclick="ask(this.textContent)">What is regression testing?</button>
+    <button onclick="ask(this.textContent)">Severity aur priority me kya difference hai?</button>
+    <button onclick="ask(this.textContent)">How does Bedrock Knowledge Bases work?</button>
+    <button onclick="ask(this.textContent)">What is feature freeze?</button>
+  </div>
+
+  <div id="chat"></div>
+  <div class="row">
+    <input id="q" placeholder="Apne notes se kuch pucho…" onkeydown="if(event.key==='Enter')ask()">
+    <button onclick="ask()">Ask</button>
+  </div>
+
+  <footer>
+    Built by <b>Antrral Pandey</b> · AI &amp; Machine Learning, Indrashil University<br>
+    💻 Code: <a href="https://github.com/antrralpandey/notesdost" target="_blank" rel="noopener">github.com/antrralpandey/notesdost</a><br>
+    🌐 Portfolio: <a href="https://antrralpandey.netlify.app/" target="_blank" rel="noopener">antrralpandey.netlify.app</a>
+  </footer>
+</div>
+<script>
+
+// ---- NotesDost core logic: faithful JS port of app.py (TF-IDF retriever) ----
+const CHUNKS = [{"source": "aws-bedrock-rag.md", "text": "Retrieval-Augmented Generation (RAG) connects a foundation model to your own data. When a user asks a question, the system first retrieves the most relevant chunks from a knowledge base, then gives those chunks to the model as context, so the answer is grounded in your documents instead of only the model's training data."}, {"source": "aws-bedrock-rag.md", "text": "Amazon Bedrock Knowledge Bases is a managed AWS service for RAG. You point it at a data source such as an Amazon S3 bucket containing PDFs, text, or markdown files. Bedrock splits the documents into chunks, creates embeddings with an embedding model such as Amazon Titan Text Embeddings, and stores the vectors in a vector store such as Amazon OpenSearch Serverless."}, {"source": "aws-bedrock-rag.md", "text": "After the knowledge base is created, you must sync the data source so Bedrock ingests the documents. When documents change, sync again so answers use the latest content."}, {"source": "aws-bedrock-rag.md", "text": "To ask questions, an application calls the Bedrock Agent Runtime RetrieveAndGenerate API with the knowledge base ID and a foundation model. The response contains a generated answer plus citations showing which source chunks were used. Citations are important because they let users verify the answer."}, {"source": "aws-bedrock-rag.md", "text": "Model access must be enabled in the AWS account and region before a foundation model can be used. Some AWS resources used by a knowledge base can create cost, so students should check pricing, set a billing alert, and delete test resources after learning."}, {"source": "manual-qa-basics.md", "text": "A defect is a difference between expected result and actual result. A good defect report contains a clear summary, steps to reproduce, expected result, actual result, severity, priority, environment, and proof such as a screenshot."}, {"source": "manual-qa-basics.md", "text": "Severity means how badly a defect affects the application or user. Priority means how urgently the team should fix it. A spelling mistake on the home page can be low severity but high priority if it is customer-facing."}, {"source": "manual-qa-basics.md", "text": "A test case contains a test case ID, title, preconditions, test steps, test data, expected result, and actual result. Test cases should be clear enough that another tester can execute them without asking questions."}, {"source": "manual-qa-basics.md", "text": "Regression testing means re-testing existing features after a change to confirm the change did not break old functionality. Smoke testing is a quick check that the main features of a new build work before detailed testing starts."}, {"source": "manual-qa-basics.md", "text": "In the software release process, code moves from development to test environment, then to staging or pre-production, and finally to production where real users use it. Feature freeze means no new features are added after a point; only bug fixes are allowed so the release can stabilize."}, {"source": "studyshare-notes.md", "text": "StudyShare is a study-resource website where students can find semester-wise study material such as PDFs and notes. A RAG AI assistant can help students ask questions from uploaded notes instead of searching every PDF manually."}, {"source": "studyshare-notes.md", "text": "For example, a student can ask: \"What is regression testing?\" The assistant retrieves the relevant chunk from QA notes and answers with a citation to the source document. If the answer is not present in the notes, the assistant should clearly say it does not know instead of inventing an answer."}, {"source": "studyshare-notes.md", "text": "Good future features for StudyShare are shareable URLs for every resource, search with subject and semester filters, and an AI assistant that answers only from verified study material."}];
+const STOPWORDS = new Set(["a","an","the","is","are","was","were","what","which","who",
+  "how","why","when","where","do","does","did","in","on","of","to","for","and","or",
+  "with","me","my","i","you","it","this","that","tell","explain","please","kya","hai",
+  "hota","hoti","kaise","kyu","batao","samjhao"]);
+
+function tokenize(text) {
+  return (text.toLowerCase().match(/[a-z0-9]+/g) || [])
+    .filter(w => !STOPWORDS.has(w) && w.length > 1);
+}
+
+class Retriever {
+  constructor(chunks) {
+    this.chunks = chunks;
+    this.docFreq = {};
+    this.chunkTokens = [];
+    for (const chunk of chunks) {
+      const tokens = tokenize(chunk.text);
+      const counter = {};
+      for (const t of tokens) counter[t] = (counter[t] || 0) + 1;
+      this.chunkTokens.push(counter);
+      for (const t of new Set(tokens)) this.docFreq[t] = (this.docFreq[t] || 0) + 1;
+    }
+    this.total = Math.max(chunks.length, 1);
+  }
+  idf(term) {
+    return Math.log((this.total + 1) / ((this.docFreq[term] || 0) + 1)) + 1;
+  }
+  search(question, topK = 3) {
+    const qTokens = {};
+    for (const t of tokenize(question)) qTokens[t] = (qTokens[t] || 0) + 1;
+    if (Object.keys(qTokens).length === 0) return [];
+    const scored = [];
+    this.chunks.forEach((chunk, i) => {
+      let score = 0;
+      for (const [term, qCount] of Object.entries(qTokens)) {
+        if (term in this.chunkTokens[i]) {
+          const tf = 1 + Math.log(this.chunkTokens[i][term]);
+          score += qCount * tf * this.idf(term);
+        }
+      }
+      if (score > 0) scored.push([score, chunk]);
+    });
+    scored.sort((a, b) => b[0] - a[0]);
+    return scored.slice(0, topK).map(([s, c]) => ({
+      source: c.source, text: c.text, score: Math.round(s * 100) / 100
+    }));
+  }
+}
+
+const RETRIEVER = new Retriever(CHUNKS);
+
+function answer(question) {
+  const results = RETRIEVER.search(question, 3);
+  if (results.length === 0) {
+    return {
+      answer: "Mujhe iska answer diye gaye notes me nahi mila. " +
+              "Main guess nahi karunga - notes me ye topic add karke phir pucho.",
+      citations: []
+    };
+  }
+  const best = results[0];
+  let text = best.text;
+  if (results.length > 1 && results[1].score > 0.6 * best.score) {
+    text += "\n\n" + results[1].text;
+  }
+  return {
+    answer: text,
+    citations: results.map(r => ({source: r.source, score: r.score}))
+  };
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { answer, tokenize, Retriever, CHUNKS };
+}
+
+
+// ---- UI ----
+if (typeof document !== "undefined") {
+  const chat = document.getElementById('chat');
+  function add(text, cls, cite) {
+    const d = document.createElement('div');
+    d.className = 'msg ' + cls;
+    d.textContent = text;
+    if (cite) {
+      const c = document.createElement('div');
+      c.className = 'cite';
+      c.textContent = 'Sources: ' + cite;
+      d.appendChild(c);
+    }
+    chat.appendChild(d);
+    d.scrollIntoView({behavior:'smooth'});
+  }
+  window.ask = function(preset) {
+    const input = document.getElementById('q');
+    const question = (preset || input.value).trim();
+    if (!question) return;
+    input.value = '';
+    add(question, 'user');
+    const data = answer(question);
+    const cite = data.citations.map(c => c.source).join(', ');
+    add(data.answer, 'bot', cite);
+  };
+  add('Hello! Main tumhare notes se answer dunga, source ke saath. Upar ke example questions try karo.', 'bot');
+}
+
+</script>
+</body>
+</html>
